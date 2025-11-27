@@ -84,6 +84,8 @@ La parte de servicio se ha dividido en **cuatro estados** principales:
      - Cuando el LED llega a la intensidad máxima y se ha cumplido el tiempo aleatorio, el LCD muestra el mensaje `"RETIRE BEBIDA"`.  
    - Al finalizar este estado, se vuelve al estado de detección de cliente, completando el ciclo de servicio.
 
+Además, en **cualquier momento del servicio**, si el usuario pulsa el botón **2–3 segundos**, el sistema interpreta la pulsación como un retorno manual y **vuelve al estado de servicio inicial**, permitiendo reiniciar el flujo sin necesidad de completar el proceso.
+
 ### Admin
 
 El sistema cuenta con un **modo administrador** accesible con una pulsación larga del botón:
@@ -101,6 +103,8 @@ Dentro del menú admin se pueden realizar varias acciones:
   - Mover el joystick hacia arriba/bajo cambia el precio.  
   - El pulsador del joystick se puede utilizar para confirmar o moverse entre campos.
 
+Además, si el usuario pulsa el botón **2–3 segundos mientras está en admin**, el sistema cancela la administración y **vuelve directamente al servicio**, evitando tener que navegar hasta la opción de salida.
+
 ## Librerías empleadas
 
 En el desarrollo del proyecto se han utilizado las siguientes librerías:
@@ -117,12 +121,9 @@ En el desarrollo del proyecto se han utilizado las siguientes librerías:
 - `avr/wdt.h`  
   Para configurar el **watchdog timer** y conseguir que el sistema se reinicie automáticamente en caso de bloqueo o fallo grave.
 
-
-
 ## Demostración del funcionamiento
 
 [![Vídeo de demostración](https://img.youtube.com/vi/IHMvAtmqGPg/0.jpg)](https://www.youtube.com/watch?v=IHMvAtmqGPg)
-
 
 ## Esquemático del circuito
 
@@ -130,9 +131,8 @@ A continuación se muestra el **esquemático del circuito**, donde se pueden ver
 
 <img width="624" alt="imagen" src="https://github.com/user-attachments/assets/b47fbb33-87e9-4d95-9651-2c41dc1c508e" />
 
-
-
 ## Conclusiones
+
 La práctica ha servido para montar y programar una máquina expendedora completa usando Arduino Uno. Durante el proyecto se ha trabajado con una máquina de estados clara, temporización sin bloqueos usando millis(), interrupciones para que el sistema responda rápido, y threads para gestionar tareas periódicas sin cargar el loop(). También se ha añadido un watchdog para evitar bloqueos y un modo administrador con lectura de sensores y ajuste de precios.
 
-En resumen, ha sido un proyecto muy útil para entender cómo combinar sensores, actuadores y lógica de control en un sistema embebido real, manteniendo siempre la reactividad y una interfaz sencilla para el usuario
+En resumen, ha sido un proyecto muy útil para entender cómo combinar sensores, actuadores y lógica de control en un sistema embebido real, manteniendo siempre la reactividad y una interfaz sencilla para el usuario.
