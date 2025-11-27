@@ -1,110 +1,182 @@
-**Controlador Máquina Expendedora**
+# Controlador Máquina Expendedora
 
-# Introducción
+## Introducción
 
-El objetivo de la práctica es crear una máquina expendedora.
+El objetivo de la práctica es crear el **controlador completo de una máquina expendedora** utilizando una placa **Arduino Uno**.  
+El sistema integra varios periféricos (sensores, actuadores y una interfaz de usuario sencilla) y se organiza mediante una **máquina de estados**, evitando el uso de `delay()` para mantener el programa siempre reactivo.
+
+La máquina es capaz de:
+
+1. Detectar la presencia de un cliente mediante un sensor de ultrasonidos.  
+2. Medir y mostrar **temperatura y humedad** en pantalla.  
+3. Gestionar un **menú de selección de bebidas** mediante un joystick con pulsador.  
+4. Simular el proceso de servicio aumentando la intensidad del LED verde mientras se “dispensa” la bebida.  
+5. Incluir un **modo administrador** para ver datos y modificar precios.  
+6. Utilizar **threads**, **interrupciones** y **watchdog** para gestionar tiempos, sensores y robustez del sistema.
+
+---
 
 ## Arquitectura general
-Los **componentes principales** del sistema son:  
-- `lcd`
-- `joystick`
-- `led verde`
-- `led rojo`
-- `botón`
-- `sensor de temperatura y humedad`
-- `sensor ultrasonidos`
-- `arduino uno`
+
+Los **componentes principales** del sistema son:
+
+- `LCD 16x2`  
+- `Joystick` (ejes analógicos + pulsador)  
+- `LED verde`  
+- `LED rojo`  
+- `Botón` externo  
+- `Sensor de temperatura y humedad (DHT)`  
+- `Sensor de ultrasonidos (HC-SR04 o similar)`  
+- `Arduino Uno`
+
+Cada uno de estos elementos se conecta a pines digitales o analógicos del Arduino y se gestiona desde el código a través de librerías o funciones específicas (por ejemplo, la librería `LiquidCrystal` para el LCD o la `DHT` para el sensor de temperatura y humedad).
+
+---
 
 ## Recursos de software utilizados
+
+El programa se estructura en **estados** controlados por una variable global `state`.  
+Cada estado representa una fase distinta del funcionamiento de la máquina:
+
+- Estado de inicio / arranque  
+- Estados de servicio (detección de cliente, información, menú, dispensado)  
+- Estado de administración (admin)
+
+A lo largo del programa se utilizan:
+
+- **Temporización con `millis()`** (sin `delay()`)  
+- **Interrupciones** para el botón y el joystick  
+- **Threads** (con `Thread.h`) para tareas periódicas como la lectura del sensor de ultrasonidos  
+- **Watchdog** (`avr/wdt.h`) para añadir robustez ante posibles bloqueos
+
 ### Inicio
-El programa constará de varias partes que hemos dividido en estados mediante la variable `state`. Comenzarémos haciendo que el `led rojo` parapadee 3 veces a la vez que la pantalla muestra el mensaje [CARGANDO...], para ello **no** haremos uso de `delay()` ya que esto bloquea el flujo del codigo y queremos que sea reactivo y si bloqueamos el flujo perderemos la reactividad del programa, por lo que usaremos `millis()` que nos devuelve el tiempo que ha transcurrido desde que se arranco la placa, y haciendo una funcion a la cual hemos llamado `clock_timer` que lo que hace es comparar si ha pasado el tiempo que le hemos pasado por parámetro. Una vez el led acaba de parpadear cambiaremos la variable `state` al siguiente estado.
-Las interrupciones 
+
+En el estado inicial, el sistema realiza una pequeña “animación” de arranque:
+
+- El `LED rojo` parpadea **3 veces**.  
+- La pantalla LCD muestra el mensaje `[CARGANDO...]`.
+
+Para implementar esto, **no se utiliza `delay()`**, ya que bloquearía el flujo del programa y haría que el sistema dejara de ser reactivo.  
+En su lugar:
+
+- Se usa la función `millis()`, que devuelve el tiempo transcurrido desde que se encendió la placa.  
+- Se ha creado una función `clock_timer(...)` que recibe como parámetro un intervalo de tiempo y comprueba si ha transcurrido o no.  
+- De esta manera, el parpadeo del LED rojo y el mensaje de carga se gestionan de forma **no bloqueante**.
+
+Una vez que el LED rojo termina de parpadear, se actualiza la variable `state` para pasar al siguiente estado (inicio del servicio).
+
+Las **interrupciones** del botón normal y del pulsador del joystick se **inicializan en este momento**, y no antes, por dos razones principales:
+
+1. Si se activan en el `setup()`, existe la posibilidad de que, si el usuario pulsa el botón justo al arrancar, se “salte” la fase de `CARGANDO...` y `ESPERANDO CLIENTE` y el sistema pase directamente al modo servicio o admin.  
+2. No se pueden desactivar las interrupciones sin afectar a `millis()`, ya que si se desactivan las interrupciones del microcontrolador, `millis()` deja de actualizarse.
+
+Por tanto, la solución adoptada es **activar las interrupciones después de la secuencia de arranque**, cuando el sistema ya está estable y listo para interactuar con el usuario.
+
+Adicionalmente, el **watchdog** (`avr/wdt.h`) se configura para que, en caso de que el programa se quede bloqueado en algún punto, el microcontrolador se reinicie de forma automática, añadiendo robustez al sistema.
+
+---
 
 ### Servicio
-Esta parte engloba 4 estados:  
-- El primer estado leerá un sensor de ultrasonidos con un `thread` y esperará a que alguien se acerque a menos de **1m** de distancia cuando se de ese momento el estado cambiará.
 
-- El segundo estado mostrará la **temperatura y la humedad** durante **5 segundos**.
+La parte de servicio se ha dividido en **cuatro estados** principales:
 
-- El tercer estado es el del menu y podremos desplazarlos por el, para avanzar bajaremos el joystick y para retroceder subiremos el joystick
+1. **Detección de cliente (sensor ultrasonidos)**  
+   - Se utiliza un **thread** para leer periódicamente el sensor de ultrasonidos sin bloquear el programa.  
+   - El sistema permanece en este estado hasta que detecta que alguien se acerca a menos de **1 metro** de distancia.  
+   - Cuando esto ocurre, el estado cambia automáticamente al siguiente.
 
-## Librerias empleadas
+2. **Mostrar temperatura y humedad (DHT)**  
+   - En este estado, la pantalla LCD muestra la **temperatura** y la **humedad relativa** medida por el sensor DHT.  
+   - Esta información se mantiene en pantalla durante unos **5 segundos**, gestionados con `millis()` y la función `clock_timer(...)`.  
+   - Tras esos 5 segundos, se cambia al estado del menú.
 
-Estructura de archivos (un único .ino o varios módulos).
+3. **Menú de selección de bebida (joystick)**  
+   - En este estado, el display muestra un **menú de bebidas** con sus precios.  
+   - La navegación por el menú se hace con el joystick:
+     - Mover el joystick **hacia abajo** avanza en las opciones.  
+     - Mover el joystick **hacia arriba** retrocede en las opciones.  
+   - Para **seleccionar** una bebida, se pulsa el botón integrado en el joystick (detectado por interrupción).
 
-Explica tu máquina de estados:
+4. **Dispensado de bebida (LED verde + texto)**  
+   - Una vez elegida la bebida, se entra en un estado de “dispensado”:  
+     - Durante un tiempo aleatorio entre **4 y 8 segundos** (controlado con `millis()`), el **LED verde incrementa progresivamente su intensidad** utilizando PWM (por ejemplo, con `analogWrite`), simulando el proceso de llenado.  
+     - Cuando el LED llega a la intensidad máxima y se ha cumplido el tiempo aleatorio, el LCD muestra el mensaje `"RETIRE BEBIDA"`.  
+   - Al finalizar este estado, se vuelve al estado de detección de cliente, completando el ciclo de servicio.
 
-Estados que has definido (INIT, WAIT_FOR_CLIENT, MENU_COFFEE, ADMIN, etc.).
+---
 
-Qué condiciones provocan el cambio entre estados.
+### Admin
 
-Explica si has usado arrays, funciones reutilizables, timers, etc.
+El sistema cuenta con un **modo administrador** accesible con una pulsación larga del botón:
 
-# Demostración del funcionamiento
+- Para entrar o salir del modo admin, es necesario pulsar el botón durante **5 segundos o más**.  
+- Si se detecta una pulsación larga y **no estamos** en admin, se entra en el menú de administración.  
+- Si ya estamos en admin y se vuelve a pulsar 5 segundos, se sale de este modo y se regresa al flujo normal.
 
-Vídeo embed o enlace a YouTube/OneDrive.
+Dentro del menú admin se pueden realizar varias acciones:
 
-Instrucciones para verlo.
+- Consultar la **distancia** medida por el sensor de ultrasonidos.  
+- Ver la **temperatura y humedad** actual.  
+- Consultar el **contador** de servicios (por ejemplo, cuántas bebidas se han dispensado).  
+- **Modificar los precios** de las bebidas, subiéndolos o bajándolos de **5 en 5 céntimos** utilizando el joystick:
+  - Mover el joystick hacia arriba/bajo cambia el precio.  
+  - El pulsador del joystick se puede utilizar para confirmar o moverse entre campos.
 
-Qué se muestra en el vídeo:
+Este modo permite simular la gestión de una máquina expendedora real, donde el técnico de mantenimiento o el propietario pueden revisar el estado y ajustar parámetros de funcionamiento.
 
-Arranque del sistema.
+---
 
-Navegación por el menú.
+## Librerías empleadas
 
-Selección de opciones.
+En el desarrollo del proyecto se han utilizado las siguientes librerías:
 
-Funcionamiento del sensor.
+- `LiquidCrystal.h`  
+  Para el control de la pantalla LCD (inicialización, posicionamiento del cursor, impresión de textos, etc.).
 
-Comportamiento de las interrupciones o threads.
+- `DHT.h`  
+  Para la lectura del sensor de **temperatura y humedad**, gestionando el protocolo y el cálculo de los valores.
 
-Algún fallo controlado que demuestre el watchdog.
+- `Thread.h`  
+  Para implementar **threads cooperativos**, que permiten ejecutar tareas periódicas (como la lectura del sensor de ultrasonidos) sin bloquear el bucle principal.
 
-# Esquemático del circuito
-## Descripción del montaje
+- `avr/wdt.h`  
+  Para configurar el **watchdog timer** y conseguir que el sistema se reinicie automáticamente en caso de bloqueo o fallo grave.
 
-Lista de componentes:
+---
 
-Arduino UNO/Nano
+## Demostración del funcionamiento
 
-Pantalla LCD
+En el vídeo de demostración se muestra:
 
-Potenciómetro
+1. La secuencia de **arranque**, con el LED rojo parpadeando y el mensaje `[CARGANDO...]` en la pantalla.  
+2. La transición al estado de **espera de cliente**, donde el sistema está atento al sensor de ultrasonidos.  
+3. La detección de un usuario a menos de 1 metro y la muestra de **temperatura y humedad** durante 5 segundos.  
+4. El uso del **joystick** para navegar por el menú y seleccionar una bebida.  
+5. La simulación del **proceso de dispensado**, con el LED verde aumentando de intensidad y el mensaje `"RETIRE BEBIDA"`.  
+6. El acceso al **modo admin** manteniendo pulsado el botón, y la visualización de los datos de sensores y el ajuste de precios.
 
-Sensor DHT11
+> Aquí se puede insertar el vídeo como iframe o enlace a YouTube/OneDrive, según lo que pida la práctica.
 
-Sensor ultrasonidos
+---
 
-Joystick (ejes X/Y + botón)
+## Esquemático del circuito
 
-LEDs y resistencias
+A continuación se muestra el **esquemático del circuito**, donde se pueden ver las conexiones de todos los componentes (LCD, joystick, LEDs, botón, sensor DHT, sensor de ultrasonidos y Arduino Uno):
 
-Cables, placa protoboard
+<img width="624" alt="imagen" src="https://github.com/user-attachments/assets/b47fbb33-87e9-4d95-9651-2c41dc1c508e" />
 
-Voltajes utilizados.
+---
 
-Señala qué pines usa cada elemento.
+## Conclusiones
 
-## Diagrama
+La práctica ha permitido diseñar y programar un sistema relativamente completo usando un **Arduino Uno** como plataforma de control.  
+Los puntos más importantes que se han trabajado son:
 
-Imagen generada con Fritzing o Tinkercad.
+- La **organización del código por estados**, que facilita entender y ampliar el funcionamiento de la máquina expendedora.  
+- El uso de **`millis()`** y de una función tipo `clock_timer(...)` para gestionar tiempos sin bloquear el programa, manteniendo la **reactividad** del sistema.  
+- La integración de **interrupciones** para responder de forma inmediata a las acciones del usuario (botón y joystick).  
+- El empleo de **threads cooperativos** (`Thread.h`) para realizar tareas periódicas como la lectura del sensor de ultrasonidos sin saturar el `loop()`.  
+- La mejora en **robustez** gracias al uso del **watchdog** (`avr/wdt.h`), que permite recuperar el sistema en caso de bloqueos.  
+- La creación de un **modo admin** que emula la lógica de una máquina real, con lectura de datos e interfaz para cambiar precios.
 
-Incluir vista esquemática y vista de protoboard.
-
-# Resultados obtenidos
-
-Qué funcionalidades funcionan correctamente.
-
-Qué decisiones mejoraron el rendimiento del sistema.
-
-Qué desafíos encontraste y cómo los resolviste.
-
-Comportamiento real frente al diseño inicial.
-
-# Conclusiones
-
-En qué ha mejorado tu conocimiento de Arduino o programación embebida.
-
-Qué cambiarías si tuvieras más tiempo.
-
-Cómo se podría escalar o ampliar el proyecto.
+En conjunto, la práctica no solo sirve para controlar una máquina expendedora sencilla, sino también como ejercicio completo de **diseño de sistemas embebidos**, gestión de eventos, uso de sensores y creación de una interfaz básica pero funcional para el usuario.
