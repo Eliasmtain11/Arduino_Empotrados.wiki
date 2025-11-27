@@ -5,7 +5,7 @@
 El objetivo de la práctica es crear una **máquina expendedora**.  
 El sistema integra varios componentes (sensores, actuadores y una interfaz de usuario) y se organiza mediante una **máquina de estados**, evitando el uso de `delay()` para mantener el programa siempre reactivo.
 
-## Arquitectura general
+## Arquitectura
 
 Los **componentes principales** del sistema son:
 
