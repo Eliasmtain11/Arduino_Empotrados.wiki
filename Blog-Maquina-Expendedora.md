@@ -5,7 +5,7 @@
 El objetivo de la práctica es crear una máquina expendedora.
 
 ## Arquitectura general
-Los componentes principales del sistema son:  
+Los **componentes principales** del sistema son:  
 - `lcd`
 - `joystick`
 - `led verde`
@@ -13,46 +13,22 @@ Los componentes principales del sistema son:
 - `botón`
 - `sensor de temperatura y humedad`
 - `sensor ultrasonidos`
+- `arduino uno`
 
 ## Recursos de software utilizados
+### Inicio
+El programa constará de varias partes que hemos dividido en estados mediante la variable `state`. Comenzarémos haciendo que el `led rojo` parapadee 3 veces a la vez que la pantalla muestra el mensaje [CARGANDO...], para ello **no** haremos uso de `delay()` ya que esto bloquea el flujo del codigo y queremos que sea reactivo y si bloqueamos el flujo perderemos la reactividad del programa, por lo que usaremos `millis()` que nos devuelve el tiempo que ha transcurrido desde que se arranco la placa, y haciendo una funcion a la cual hemos llamado `clock_timer` que lo que hace es comparar si ha pasado el tiempo que le hemos pasado por parámetro. Una vez el led acaba de parpadear cambiaremos la variable `state` al siguiente estado.
+Las interrupciones 
 
-Uso de interrupciones:
+### Servicio
+Esta parte engloba 4 estados:  
+- El primer estado leerá un sensor de ultrasonidos con un `thread` y esperará a que alguien se acerque a menos de **1m** de distancia cuando se de ese momento el estado cambiará.
 
-Qué interrupción usas.
+- El segundo estado mostrará la **temperatura y la humedad** durante **5 segundos**.
 
-Para qué la usas.
+- El tercer estado es el del menu y podremos desplazarlos por el, para avanzar bajaremos el joystick y para retroceder subiremos el joystick
 
-Qué ventaja aporta frente a la lectura tradicional.
-
-Uso de threads (si los has usado):
-
-Nombre de cada thread.
-
-Qué tarea ejecuta cada uno.
-
-Por qué dividir la lógica en hilos mejora el funcionamiento.
-
-Uso de watchdog:
-
-Por qué es necesario.
-
-Qué condiciones vigila.
-
-Cómo se resetea.
-
-Qué ocurre cuando salta.
-
-Librerías utilizadas:
-
-LiquidCrystal (explica cómo gestionas la pantalla).
-
-DHT (explica por qué necesitas medir temperatura/humedad).
-
-Thread (si aplicas multihilo).
-
-Otras librerías propias o externas.
-
-## Diseño del código
+## Librerias empleadas
 
 Estructura de archivos (un único .ino o varios módulos).
 
